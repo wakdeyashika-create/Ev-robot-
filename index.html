@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EV AI Robot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    background-color: #050505;
+    color: #00ffcc;
+    font-family: 'Courier New', monospace;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Force Horizontal (Landscape) Orientation even if phone Auto-Rotate is off/broken */
+  #landscape-wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  @media screen and (orientation: portrait) {
+    #landscape-wrapper {
+      width: 100vh;
+      height: 100vw;
+      transform: rotate(90deg);
+      transform-origin: top left;
+      position: fixed;
+      top: 0;
+      left: 100vw;
+    }
+  }
+
+  #header-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    position: relative;
+  }
+
+  #status-bar {
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    padding: 6px 18px;
+    border: 1.5px solid #00ffcc;
+    border-radius: 20px;
+    background: rgba(0, 255, 204, 0.1);
+    text-transform: uppercase;
+  }
+
+  #owner-speech {
+    font-size: 14px;
+    color: #a8ffeb;
+    min-height: 20px;
+    max-width: 90%;
+    text-align: center;
+  }
+
+  #ai-key-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    background: rgba(0, 255, 204, 0.12);
+    color: #00ffcc;
+    border: 1px solid #00ffcc;
+    border-radius: 12px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  #cam-box {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 75px;
+    height: 55px;
+    border: 1.5px solid #00ffcc;
+    border-radius: 8px;
+    overflow: hidden;
+    display: none;
+    background: #000;
+  }
+  #cam-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #face-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+    width: 100%;
+  }
+
+  .eyes-row {
+    display: flex;
+    gap: 75px;
+    align-items: center;
+    justify-content: center;
+    height: 125px;
+  }
+
+  .eye {
+    width: 90px;
+    height: 110px;
+    background-color: #00ffcc;
+    border-radius: 50%;
+    box-shadow: 0 0 28px #00ffcc, 0 0 55px rgba(0, 255, 204, 0.35);
+    transition: all 0.35s ease;
+  }
+
+  @keyframes blink {
+    0%, 95%, 100% { transform: scaleY(1); }
+    97.5% { transform: scaleY(0.05); }
+  }
+  .blinking { animation: blink 4s infinite; }
+
+  body.sleeping .eye {
+    height: 10px;
+    width: 95px;
+    border-radius: 20px;
+    box-shadow: 0 0 12px rgba(0, 255, 204, 0.35);
+    animation: none;
+  }
+
+  body.listening .eye {
+    height: 115px;
+    width: 95px;
+    border-radius: 50%;
+  }
+
+  @keyframes scanEyes {
+    0%, 100% { transform: translateX(-28px); }
+    50% { transform: translateX(28px); }
+  }
+  body.mapping .eye {
+    height: 65px;
+    width: 105px;
+    border-radius: 25px;
+    animation: scanEyes 2.2s infinite ease-in-out;
+  }
+
+  body.working .eye {
+    height: 70px;
+    width: 95px;
+    border-radius: 100px 100px 15px 15px;
+    background: transparent;
+    border-top: 16px solid #00ffcc;
+    box-shadow: 0 -10px 25px rgba(0, 255, 204, 0.55);
+    animation: none;
+  }
+
+  #mouth {
+    width: 48px;
+    height: 14px;
+    border-bottom: 4px solid #00ffcc;
+    border-radius: 0 0 30px 30px;
+    margin-top: 20px;
+    transition: all 0.2s ease;
+  }
+
+  body.sleeping #mouth {
+    width: 24px;
+    height: 4px;
+    opacity: 0.3;
+  }
+
+  @keyframes talkAnim {
+    0%, 100% { height: 10px; width: 42px; border-radius: 15px; background: rgba(0, 255, 204, 0.2); }
+    50% { height: 34px; width: 54px; border-radius: 50%; background: rgba(0, 255, 204, 0.5); }
+  }
+  #mouth.talking {
+    border: 3px solid #00ffcc;
+    animation: talkAnim 0.28s infinite ease-in-out;
+  }
+
+  #footer-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #ev-reply {
+    font-size: 14px;
+    color: #00ffcc;
+    opacity: 0.95;
+    text-align: center;
+    min-height: 20px;
+    max-width: 95%;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+  }
+
+  .ctrl-btn {
+    background: rgba(0, 255, 204, 0.12);
+    color: #00ffcc;
+    border: 1.5px solid #00ffcc;
+    border-radius: 25px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    padding: 9px 18px;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(0, 255, 204, 0.2);
+  }
+  .ctrl-btn:active {
+    background: #00ffcc;
+    color: #000;
+  }
+</style>
+</head>
+<body class="sleeping">
+
+<div id="landscape-wrapper">
+  <div id="header-area">
+    <div id="cam-box"><video id="cam-video" autoplay playsinline muted></video></div>
+    <button id="ai-key-btn" onclick="setApiKey()">🔑 ADD AI</button>
+    <div id="status-bar">[ SLEEPING ]</div>
+    <div id="owner-speech">Press WAKE UP or say "Hey EV"</div>
+  </div>
+
+  <div id="face-container">
+    <div class="eyes-row">
+      <div class="eye left blinking"></div>
+      <div class="eye right blinking"></div>
+    </div>
+    <div id="mouth"></div>
+  </div>
+
+  <div id="footer-area">
+    <div id="ev-reply"></div>
+    <div class="btn-row">
+      <button class="ctrl-btn" onclick="wakeButtonClick()">⚡ WAKE UP</button>
+      <button class="ctrl-btn" onclick="sleepButtonClick()">💤 SLEEP</button>
+      <button class="ctrl-btn" id="lang-btn" onclick="toggleLanguage()">🌐 EN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let micStarted = false;
+  let isAwake = false;
+  let waitingForLanguage = false;
+  let selectedLang = 'english';
+  let camStream = null;
+  let geminiKey = '';
+
+  (function initKey() {
+    const saved = localStorage.getItem('ev_gemini_key') || '';
+    const match = saved.match(/AIza[0-9A-Za-z\-_]{30,}/);
+    if (match) {
+      geminiKey = match[0];
+      localStorage.setItem('ev_gemini_key', geminiKey);
+      document.getElementById('ai-key-btn').innerText = '✅ AI ON';
+    } else {
+      localStorage.removeItem('ev_gemini_key');
+      document.getElementById('ai-key-btn').innerText = '🔑 ADD AI';
+    }
+  })();
+
+  function setApiKey() {
+    const raw = prompt('Paste your Free Gemini API Key (starts with AIza...):', geminiKey);
+    if (raw !== null) {
+      const match = raw.match(/AIza[0-9A-Za-z\-_]{30,}/);
+      if (match) {
+        geminiKey = match[0];
+        localStorage.setItem('ev_gemini_key', geminiKey);
+        document.getElementById('ai-key-btn').innerText = '✅ AI ON';
+        alert('Success! Real AI Brain Activated.');
+      } else if (raw.trim() === '') {
+        geminiKey = '';
+        localStorage.removeItem('ev_gemini_key');
+        document.getElementById('ai-key-btn').innerText = '🔑 ADD AI';
+      } else {
+        alert('Invalid key! Please copy the key starting with AIza...');
+      }
+    }
+  }
+
+  function toggleLanguage() {
+    selectedLang = (selectedLang === 'english') ? 'hinglish' : 'english';
+    waitingForLanguage = false;
+    document.getElementById('lang-btn').innerText = (selectedLang === 'english') ? '🌐 EN' : '🌐 HI';
+    if (isAwake) {
+      evSpeak(selectedLang === 'hinglish' ? 'Theek hai Owner, ab hum Hinglish mein baat karenge!' : 'Okay Owner! We will talk in English now.');
+    }
+  }
+
+  function setMood(mood, statusText) {
+    document.body.className = mood;
+    document.getElementById('status-bar').innerText = '[ ' + statusText + ' ]';
+  }
+
+  function evSpeak(text) {
+    document.getElementById('ev-reply').innerText = 'EV: "' + text + '"';
+    const mouth = document.getElementById('mouth');
+    mouth.classList.add('talking');
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = 'en-IN';
+      msg.volume = 1.0;
+      msg.rate = 0.98;
+      msg.pitch = 1.08;
+      msg.onend = () => mouth.classList.remove('talking');
+      msg.onerror = () => mouth.classList.remove('talking');
+      window.speechSynthesis.speak(msg);
+    }
+    setTimeout(() => mouth.classList.remove('talking'), Math.max(2500, text.length * 65));
+  }
+
+  async function turnOnCamera() {
+    try {
+      if (!camStream) {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const vid = document.getElementById('cam-video');
+        vid.srcObject = camStream;
+        document.getElementById('cam-box').style.display = 'block';
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function startMicIfNeeded() {
+    if (micStarted) return;
+    micStarted = true;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-IN';
+
+    recognition.onresult = (event) => {
+      const last = event.results.length - 1;
+      processCommand(event.results[last][0].transcript);
+    };
+    recognition.onend = () => {
+      try { recognition.start(); } catch(e) {}
+    };
+    recognition.start();
+  }
+
+  function wakeButtonClick() {
+    startMicIfNeeded();
+    isAwake = true;
+    waitingForLanguage = true;
+    setMood('listening', 'LISTENING');
+    evSpeak('Hello Owner! Which language do you want to talk in, English or Hinglish?');
+  }
+
+  function sleepButtonClick() {
+    startMicIfNeeded();
+    isAwake = false;
+    waitingForLanguage = false;
+    setMood('sleeping', 'SLEEPING');
+    evSpeak(selectedLang === 'hinglish' ? 'Good night Owner! Main ab sone ja raha hoon.' : 'Good night Owner! Going to sleep now.');
+  }
+
+  async function askGeminiAI(userText) {
+    if (!geminiKey) return { error: 'NO_KEY' };
+    try {
+      const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+      const url = 'https://' + host + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(geminiKey);
+      const langRule = (selectedLang === 'hinglish')
+        ? 'Reply ONLY in natural conversational Hinglish (Hindi written in English alphabet, like "Haan ji Owner, main samajh gaya").'
+        : 'Reply ONLY in clear, friendly English.';
+      const prompt = 'You are EV, an intelligent personal home assistant robot talking to your Owner. Keep replies short (1 to 2 sentences), smart, and natural. ' + langRule + ' Owner said: ' + userText;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await res.json();
+      if (data.error) return { error: data.error.message };
+      return { text: data.candidates[0].content.parts[0].text.trim() };
+    } catch (e) {
+      return { error: e.message || 'Network error' };
+    }
+  }
+
+  async function processCommand(rawText) {
+    const text = rawText.toLowerCase().trim();
+    document.getElementById('owner-speech').innerText = 'Owner: "' + rawText + '"';
+
+    const wakeWords = ['hey ev', 'hey av', 'hey easy', 'hey tv', 'hey e', 'hey eb', 'hi ev', 'hi av', 'hello ev', 'uth ja'];
+    if (wakeWords.some(w => text.includes(w)) || text === 'ev' || text === 'av' || text === 'easy') {
+      wakeButtonClick();
+      return;
+    }
+
+    if (!isAwake) return;
+
+    const sleepWords = ['bye ev', 'bye av', 'bye easy', 'bye tv', 'by ev', 'by av', 'good night', 'so ja'];
+    if (sleepWords.some(w => text.includes(w))) {
+      sleepButtonClick();
+      return;
+    }
+
+    if (waitingForLanguage) {
+      if (text.includes('hinglish') || text.includes('hindi') || text.includes('english mein nahi')) {
+        selectedLang = 'hinglish';
+        waitingForLanguage = false;
+        document.getElementById('lang-btn').innerText = '🌐 HI';
+        evSpeak('Done Owner! Ab hum Hinglish mein baat karenge. Bataiye kya kaam hai ya kya baat karni hai?');
+        return;
+      } else if (text.includes('english')) {
+        selectedLang = 'english';
+        waitingForLanguage = false;
+        document.getElementById('lang-btn').innerText = '🌐 EN';
+        evSpeak('Got it Owner! We will talk in English. How can I help you today?');
+        return;
+      }
+      waitingForLanguage = false;
+      if (text.includes('kya') || text.includes('kaise') || text.includes('hai') || text.includes('tum') || text.includes('karo')) {
+        selectedLang = 'hinglish';
+        document.getElementById('lang-btn').innerText = '🌐 HI';
+      }
+    }
+
+    if (text.includes('talk in hinglish') || text.includes('hinglish mein baat')) {
+      selectedLang = 'hinglish';
+      document.getElementById('lang-btn').innerText = '🌐 HI';
+      evSpeak('Bilkul Owner! Ab main Hinglish mein baat karunga.');
+      return;
+    }
+    if (text.includes('talk in english') || text.includes('english mein baat')) {
+      selectedLang = 'english';
+      document.getElementById('lang-btn').innerText = '🌐 EN';
+      evSpeak('Sure Owner! Switching to English now.');
+      return;
+    }
+
+    if (text.includes('see me') || text.includes('dekh sakte') || text.includes('camera') || text.includes('look at me')) {
+      setMood('mapping', 'SCANNING VISION');
+      const camOk = await turnOnCamera();
+      if (camOk) {
+        evSpeak(selectedLang === 'hinglish' ? 'Haan Owner, maine apna camera on kar liya hai aur main aapko saaf dekh sakta hoon!' : 'Yes Owner! My camera is active now and I can clearly see you.');
+      } else {
+        evSpeak(selectedLang === 'hinglish' ? 'Owner, browser mein camera permission abhi block hai, par main aapki awaaz sun sakta hoon!' : 'Owner, camera permission is currently blocked in the browser, but I can hear you clearly!');
+      }
+      return;
+    }
+
+    if (text.includes('explore') || text.includes('map') || text.includes('scan') || text.includes('tour') || text.includes('ghoom')) {
+      setMood('mapping', 'MAPPING');
+      await turnOnCamera();
+      evSpeak(selectedLang === 'hinglish' ? 'Chalo Owner, camera on karke kamre ka map shuru karte hain!' : 'Let us go Owner! Camera is on and I am mapping the room now.');
+      return;
+    }
+
+    if (text.includes('clean') || text.includes('broom') || text.includes('mop') || text.includes('saaf') || text.includes('jhadu') || text.includes('pocha') || text.includes('utha')) {
+      setMood('working', 'WORKING');
+      evSpeak(selectedLang === 'hinglish' ? 'Ji Owner, abhi safai ka kaam shuru karta hoon!' : 'Right away Owner! Starting the cleaning task now.');
+      return;
+    }
+
+    setMood('listening', 'LISTENING');
+    if (geminiKey) {
+      document.getElementById('ev-reply').innerText = 'EV is thinking...';
+      const result = await askGeminiAI(rawText);
+      if (result.text) {
+        evSpeak(result.text);
+        return;
+      } else {
+        document.getElementById('ev-reply').innerText = 'AI Error: ' + result.error;
+        return;
+      }
+    }
+
+    evSpeak(selectedLang === 'hinglish'
+      ? 'Owner, upar ADD AI button dabakar apni AIza... key paste karein toh main har sawaal ka jawab dunga!'
+      : 'Owner, please tap ADD AI at the top and paste your AIza... key so I can answer all your questions!');
+  }
+</script>
+</body>
+</html>
